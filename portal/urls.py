@@ -9,4 +9,19 @@ urlpatterns = [
         views.ArticlesView.as_view(),
         name="articles",
     ),
+    path(
+        "<str:order_number>/return/confirm/",
+        views.ReturnConfirmView.as_view(),
+        name="return_confirm",
+    ),
+    path(
+        "<str:order_number>/return/submit/",
+        views.ReturnSubmitView.as_view(),
+        name="return_submit",
+    ),
+    path(
+        "<str:order_number>/return/success/",
+        views.ReturnSuccessView.as_view(),
+        name="return_success",
+    ),
 ]
