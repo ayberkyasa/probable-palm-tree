@@ -102,3 +102,12 @@
   `ArticleEligibility` that both layers read. I ran out of the 4-hour budget to
   implement and test it properly, so I'm documenting it rather than shipping a
   rushed, under-tested change. It's low-risk and isolated.
+
+## 6. Skip FR-001 (out of time)
+
+- **Status:** Not implemented. I hit the 4-hour limit. Per the ground rules I
+  stopped and submitted rather than rush it.
+- **Why this one:** It's the lowest-impact item so it was the planned drop-off (see decision 1).
+- **Scope if resumed:** an HTMX toggle that re-renders the article list filtered
+  on the `selectable` flag the eligibility engine already produces — a small
+  template partial plus a view branch, with no backend or rules changes needed.
