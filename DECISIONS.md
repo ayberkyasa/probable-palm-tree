@@ -82,3 +82,23 @@
 - **Alternatives considered:** Trusting the posted selection — rejected on
   security/correctness grounds. Adding ORM models/migrations to persist returns — rejected as
   out-of-scope over-engineering for this exercise (see above).
+
+## 5. Code hygiene found while auditing the scaffold (OPEN-001)
+
+- **Decision:** Remove cruft left in the scaffold and leave the codebase a
+  little cleaner than I found it: (1) delete the orphaned `portal/models.py`
+  (referenced nowhere, false "is used by…" docstring, duplicates `types.py`,
+  misleading filename for non-ORM dataclasses); (2) drop the hand-built
+  `_serialize_*` methods in `api.py` that mirrored the DRF serializers, letting
+  the serializers serialize domain objects directly (single source of truth for
+  the response shape).
+- **Rationale:** Both were pre-existing, not introduced by my changes; they are
+  exactly the "previous engineer left it rough" kind of thing OPEN-001 invites.
+  Each is small, scoped, and improves clarity without changing behavior.
+- **Known follow-up (out of time):** the derived fields `remaining_qty` /
+  `selectable` / `quantity_options` are computed in two places — `views.py`
+  (`_article_rows`) and `api.py` (`EligibilityEntrySerializer`). The clean fix is
+  `remaining_quantity` / `is_selectable` as computed properties on
+  `ArticleEligibility` that both layers read. I ran out of the 4-hour budget to
+  implement and test it properly, so I'm documenting it rather than shipping a
+  rushed, under-tested change. It's low-risk and isolated.
