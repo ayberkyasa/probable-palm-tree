@@ -44,3 +44,33 @@ class ArticleEligibility:
     returnable: bool
     reason: str  # human-readable explanation (empty string when returnable)
     matched_rule: str  # identifier of the rule that matched (empty when returnable)
+
+
+@dataclass(frozen=True)
+class ReturnLine:
+    """One line of a return request: an article and the quantity to return."""
+
+    sku: str
+    name: str
+    quantity: int
+    price: float
+
+    @property
+    def line_total(self) -> float:
+        return round(self.price * self.quantity, 2)
+
+
+@dataclass(frozen=True)
+class ReturnRequest:
+    """A validated, customer-submitted return for one order."""
+
+    order_number: str
+    lines: list[ReturnLine]
+
+    @property
+    def total_quantity(self) -> int:
+        return sum(line.quantity for line in self.lines)
+
+    @property
+    def total_value(self) -> float:
+        return round(sum(line.line_total for line in self.lines), 2)
