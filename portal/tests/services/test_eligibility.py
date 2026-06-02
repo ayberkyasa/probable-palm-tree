@@ -22,11 +22,13 @@ from portal.types import Article, Order
 def _config(
     *rules: tuple[RuleId, str],
     default_days: int = 30,
+    by_category: dict[str, int] | None = None
 ) -> RulesConfig:
     """Build an in-memory rules config for tests (bypasses the YAML file)."""
     return RulesConfig(
         return_window=ReturnWindow(
             default_days=default_days,
+            by_category=by_category or {},
         ),
         rules=tuple(RuleSpec(id=rule_id, reason=reason) for rule_id, reason in rules),
     )
@@ -240,3 +242,52 @@ class TestReturnWindowBoundary:
             ("return_window", "closed"), default_days=30,
         ))[0]
         assert result.returnable is False
+
+
+class TestPerCategoryWindow:
+    """Check if per-category windows override the order-level default."""
+
+    def test_electronics_uses_shorter_category_window(self) -> None:
+        """Electronics get 14 days; a 20-day-old delivery is past it,
+        even though the 30-day default would still allow it."""
+        config = _config(
+            ("return_window", "closed"),
+            default_days=30,
+            by_category={"electronics": 14},
+        )
+        order = _make_order(
+            delivery_date=datetime.now() - timedelta(days=20),
+            articles=[_make_article(category="electronics")],
+        )
+        result = evaluate_eligibility(order, config=config)[0]
+        assert result.returnable is False
+        assert result.matched_rule == "return_window"
+
+    def test_apparel_uses_longer_category_window(self) -> None:
+        """Apparel gets 45 days; a 30-day-old delivery is within it,
+        even though the 14-day default would reject it."""
+        config = _config(
+            ("return_window", "closed"),
+            default_days=14,
+            by_category={"apparel": 45},
+        )
+        order = _make_order(
+            delivery_date=datetime.now() - timedelta(days=30),
+            articles=[_make_article(category="apparel")],
+        )
+        result = evaluate_eligibility(order, config=config)[0]
+        assert result.returnable is True
+
+    def test_unconfigured_category_falls_back_to_default(self) -> None:
+        """A category without an override uses the order-level default window."""
+        config = _config(
+            ("return_window", "closed"),
+            default_days=30,
+            by_category={"electronics": 14},
+        )
+        order = _make_order(
+            delivery_date=datetime.now() - timedelta(days=20),
+            articles=[_make_article(category="general")],
+        )
+        result = evaluate_eligibility(order, config=config)[0]
+        assert result.returnable is True

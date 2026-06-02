@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Literal, get_args
 
 import yaml
-from pydantic import BaseModel, ConfigDict, PositiveInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
 
 from portal.types import Article, ArticleEligibility, Order
 
@@ -30,10 +30,11 @@ class ReturnWindow(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     default_days: PositiveInt
+    by_category: dict[str, PositiveInt] = Field(default_factory=dict)
 
-    def days_for(self) -> int:
-        """Window length in days. BR-004 will resolve this per category."""
-        return self.default_days
+    def days_for(self, category: str) -> int:
+        """Window for *category*, falling back to the order-level default."""
+        return self.by_category.get(category, self.default_days)
 
 
 class RuleSpec(BaseModel):
@@ -97,7 +98,9 @@ def _blocks_already_returned(article: Article, ctx: _RuleContext) -> bool:
 
 
 def _blocks_return_window(article: Article, ctx: _RuleContext) -> bool:
-    deadline = ctx.order.delivery_date + timedelta(days=ctx.window.days_for())
+    deadline = ctx.order.delivery_date + timedelta(
+        days=ctx.window.days_for(article.category)
+    )
     return ctx.now > deadline
 
 

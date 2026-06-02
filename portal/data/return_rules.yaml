@@ -6,6 +6,9 @@
 
 return_window:
   default_days: 30
+  by_category:
+    electronics: 14
+    apparel: 30
 
 rules:
   - id: digital
