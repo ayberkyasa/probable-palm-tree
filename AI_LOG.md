@@ -21,3 +21,12 @@
   by adding asserts for each article (separate into methods by each article).
   Write a new test class for different articles including more edge cases.
 - **How you verified the output:** Mapper test suite green; `ruff` and `mypy` clean.
+
+## BR-002 — Eligibility engine
+
+- **Tool:** Claude Code
+- **Prompt summary:** Build the configurable eligibility engine (TDD against the
+  failing tests). Look at the `return_rules.yaml` for structure. Read DECISIONS.md #3 for how to implement.
+  Don't forget adding new unit tests which is not covered by existing ones
+  like overriding rule config and strict return window.
+- **How you verified the output:** Eligibility test suite green; `mypy` and `ruff` clean.
