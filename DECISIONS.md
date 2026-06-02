@@ -35,3 +35,24 @@
   design at scale but YAGNI here. Leaning on heuristic inference as the real
   strategy — rejected, it's non-deterministic; production should select a known
   adapter and fail loudly on an unknown shape instead of guessing.
+
+## 3. Eligibility engine: ordered blocking rules, configured in YAML
+
+- **Decision:** Each rule is a blocking predicate; rules are evaluated in the
+  order declared in `portal/data/return_rules.yaml` and the **first that blocks
+  wins**, returning `matched_rule` + `reason`. Config (validated by pydantic)
+  owns the window length(s), which rules are enabled, their precedence, and the
+  customer-facing messages; code owns what each rule means.
+- **Rationale:** The brief asks for configurable (not hardcoded) results with a
+  clear reason and matched rule. First-blocking-rule-wins is deterministic and
+  explainable, and makes precedence explicit and reorderable. I default the
+  order to intrinsic → state → time (digital, final_sale, already_returned,
+  return_window) so the most specific reason surfaces. pydantic + YAML reuse the
+  existing stack and fail loudly on a malformed config instead of silently
+  mis-evaluating. Messages live in config because we're multi-brand.
+- **Alternatives considered:** A hardcoded if/else chain — rejected, not
+  configurable. A generic condition DSL / fully data-driven rule engine —
+  rejected as over-engineering for four rules.
+  Collecting _all_ violations per item instead of first-match — rejected, the
+  customer needs one clear reason, and intrinsic-first precedence already
+  surfaces the most specific one.
