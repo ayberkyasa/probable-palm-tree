@@ -3,6 +3,7 @@ from django.shortcuts import redirect, render
 from django.views import View
 
 from portal.forms import LookupForm
+from portal.services.authz import SESSION_ORDER_KEY, session_owns_order
 from portal.services.eligibility import evaluate_eligibility
 from portal.services.order_store import find_order, get_order
 
@@ -23,7 +24,7 @@ class LookupView(View):
             if order is None:
                 form.add_error(None, "Order not found or credentials do not match.")
             else:
-                request.session["order_number"] = order.order_number
+                request.session[SESSION_ORDER_KEY] = order.order_number
                 return redirect("articles", order_number=order.order_number)
 
         return render(request, "returns/lookup.html", {"form": form})
@@ -33,7 +34,9 @@ class ArticlesView(View):
     """Articles page – shows items in the order with eligibility info."""
 
     def get(self, request: HttpRequest, order_number: str) -> HttpResponse:
-        if request.session.get("order_number") != order_number:
+        if not session_owns_order(
+            request.session.get(SESSION_ORDER_KEY), order_number
+        ):
             return redirect("lookup")
 
         order = get_order(order_number)

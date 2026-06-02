@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.reverse import reverse
 
 from portal.forms import LookupForm
+from portal.services.authz import SESSION_ORDER_KEY, session_owns_order
 from portal.services.eligibility import evaluate_eligibility
 from portal.services.order_store import find_order, get_order
 from portal.types import Article, ArticleEligibility, Order
@@ -85,7 +86,7 @@ class ReturnsViewSet(viewsets.ViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        request.session["order_number"] = order.order_number
+        request.session[SESSION_ORDER_KEY] = order.order_number
 
         payload = {
             "order_number": order.order_number,
@@ -101,7 +102,9 @@ class ReturnsViewSet(viewsets.ViewSet):
     @action(detail=True, methods=["get"], url_path="articles")
     def articles(self, request: Request, pk: str | None = None) -> Response:
         order_number = pk or ""
-        if not request.session.get("order_number"):
+        if not session_owns_order(
+            request.session.get(SESSION_ORDER_KEY), order_number
+        ):
             return Response(
                 {"detail": "Order lookup is required before viewing articles."},
                 status=status.HTTP_403_FORBIDDEN,
