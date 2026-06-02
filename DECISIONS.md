@@ -56,3 +56,29 @@
   Collecting _all_ violations per item instead of first-match — rejected, the
   customer needs one clear reason, and intrinsic-first precedence already
   surfaces the most specific one.
+
+## 4. Return submission flow validates server-side (FR-002)
+
+- **Decision:** Build the flow as articles → confirm → submit → success using
+  Post/Redirect/Get. A small, purpose-built `ReturnRequest`/`ReturnLine` lives
+  in `types.py`; a `services/returns.py` builder re-evaluates eligibility and
+  re-checks quantities on **both** the confirm and submit steps. Every step is
+  gated by the SEC-001 `session_owns_order` check. The success summary is passed
+  via the session and shown once.
+- **Rationale:** The client is untrusted — the page's "selectable" flags are
+  only a hint — so the server re-validates the selection against the eligibility
+  engine each time; a tampered or stale POST cannot register a return for an
+  ineligible item or more units than remain. Re-checking at submit (not just
+  confirm) is defense in depth. PRG avoids duplicate submissions on refresh.
+- **No persistence — a deliberate scope choice, not an oversight.** The scaffold
+  models the data layer as a read-only JSON fixture (`orders_raw.json`); the
+  SQLite DB exists only for Django sessions, and no backlog item asks for
+  storage. So "complete a return end-to-end" means the customer journey, not a
+  database write: I generate a confirmation id and show success without mutating
+  the fixture. In production the obvious next step is an ORM model for submitted
+  returns plus updating `quantity_returned`; I left that out on purpose to spend
+  a 4-hour budget on the logic/security/UX the challenge is actually testing, and
+  to avoid an inconsistent two-store model (orders in JSON, returns in SQLite).
+- **Alternatives considered:** Trusting the posted selection — rejected on
+  security/correctness grounds. Adding ORM models/migrations to persist returns — rejected as
+  out-of-scope over-engineering for this exercise (see above).
