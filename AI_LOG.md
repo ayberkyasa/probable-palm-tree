@@ -30,3 +30,12 @@
   Don't forget adding new unit tests which is not covered by existing ones
   like overriding rule config and strict return window.
 - **How you verified the output:** Eligibility test suite green; `mypy` and `ruff` clean.
+
+## FR-002 — Return submission flow
+
+- **Tool:** Claude Code
+- **Prompt summary:** Build the missing flow (articles → confirm → submit →
+  success) with TDD. See DECISIONS.md #4.
+- **How you verified the output:** Full flow covered by integration tests
+  (incl. server-side rejection of an ineligible item at confirm and submit, and
+  cross-order access blocked); full suite green; `ruff` and `mypy` clean.
