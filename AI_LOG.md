@@ -11,3 +11,13 @@
 - **How you verified the output:** Confirmed no existing test covered
   cross-order access; exploit test failed before fixing (200 instead of 403) and
   passed after fixing; `ruff` and `mypy` are also okay.
+
+## BR-001 — Mapper / payload normalization
+
+- **Tool:** Claude Code
+- **Prompt summary:** Implement the missing `is_digital` / `is_final_sale` /
+  `category` mapping across the two payload shapes (follow TDD again).
+  Read DECISIONS.md #2 for the ADR behind this ticket. Update TestMapArticleMissingFields class
+  by adding asserts for each article (separate into methods by each article).
+  Write a new test class for different articles including more edge cases.
+- **How you verified the output:** Mapper test suite green; `ruff` and `mypy` clean.
