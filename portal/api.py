@@ -1,7 +1,6 @@
 # mypy: disable-error-code="misc,untyped-decorator"
 from __future__ import annotations
 
-from dataclasses import asdict
 from typing import Any
 
 from rest_framework import serializers, status, viewsets
@@ -14,7 +13,7 @@ from portal.forms import LookupForm
 from portal.services.authz import SESSION_ORDER_KEY, session_owns_order
 from portal.services.eligibility import evaluate_eligibility
 from portal.services.order_store import find_order, get_order
-from portal.types import Article, ArticleEligibility, Order
+from portal.types import ArticleEligibility
 
 
 class LookupRequestSerializer(serializers.Serializer[dict[str, Any]]):
@@ -38,14 +37,23 @@ class ArticleSerializer(serializers.Serializer[dict[str, Any]]):
     category = serializers.CharField()
 
 
-class EligibilityEntrySerializer(serializers.Serializer[dict[str, Any]]):
+class EligibilityEntrySerializer(serializers.Serializer[ArticleEligibility]):
     article = ArticleSerializer()
     returnable = serializers.BooleanField()
     reason = serializers.CharField()
     matched_rule = serializers.CharField()
-    remaining_qty = serializers.IntegerField()
-    quantity_options = serializers.ListField(child=serializers.IntegerField())
-    selectable = serializers.BooleanField()
+    remaining_qty = serializers.SerializerMethodField()
+    quantity_options = serializers.SerializerMethodField()
+    selectable = serializers.SerializerMethodField()
+
+    def get_remaining_qty(self, obj: ArticleEligibility) -> int:
+        return max(obj.article.quantity - obj.article.quantity_returned, 0)
+
+    def get_quantity_options(self, obj: ArticleEligibility) -> list[int]:
+        return list(range(1, self.get_remaining_qty(obj) + 1))
+
+    def get_selectable(self, obj: ArticleEligibility) -> bool:
+        return obj.returnable and self.get_remaining_qty(obj) > 0
 
 
 class OrderSerializer(serializers.Serializer[dict[str, Any]]):
@@ -118,37 +126,7 @@ class ReturnsViewSet(viewsets.ViewSet):
             )
 
         results = evaluate_eligibility(order)
-        payload = {
-            "order": self._serialize_order(order),
-            "results": [self._serialize_result(result) for result in results],
-        }
-
-        response_serializer = ArticlesResponseSerializer(payload)
+        response_serializer = ArticlesResponseSerializer(
+            {"order": order, "results": results}
+        )
         return Response(response_serializer.data, status=status.HTTP_200_OK)
-
-    def _serialize_order(self, order: Order) -> dict[str, Any]:
-        return {
-            "order_number": order.order_number,
-            "email": order.email,
-            "recipient": order.recipient,
-            "zip": order.zip,
-            "street": order.street,
-            "city": order.city,
-            "order_date": order.order_date,
-            "delivery_date": order.delivery_date,
-        }
-
-    def _serialize_result(self, result: ArticleEligibility) -> dict[str, Any]:
-        remaining_qty = max(result.article.quantity - result.article.quantity_returned, 0)
-        return {
-            "article": self._serialize_article(result.article),
-            "returnable": result.returnable,
-            "reason": result.reason,
-            "matched_rule": result.matched_rule,
-            "remaining_qty": remaining_qty,
-            "quantity_options": list(range(1, remaining_qty + 1)),
-            "selectable": result.returnable and remaining_qty > 0,
-        }
-
-    def _serialize_article(self, article: Article) -> dict[str, Any]:
-        return asdict(article)
