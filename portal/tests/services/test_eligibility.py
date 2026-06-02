@@ -9,8 +9,27 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import TypedDict, Unpack
 
-from portal.services.eligibility import evaluate_eligibility
+from portal.services.eligibility import (
+    ReturnWindow,
+    RuleId,
+    RulesConfig,
+    RuleSpec,
+    evaluate_eligibility,
+)
 from portal.types import Article, Order
+
+
+def _config(
+    *rules: tuple[RuleId, str],
+    default_days: int = 30,
+) -> RulesConfig:
+    """Build an in-memory rules config for tests (bypasses the YAML file)."""
+    return RulesConfig(
+        return_window=ReturnWindow(
+            default_days=default_days,
+        ),
+        rules=tuple(RuleSpec(id=rule_id, reason=reason) for rule_id, reason in rules),
+    )
 
 
 class _ArticleData(TypedDict):
@@ -78,6 +97,22 @@ class TestDigitalItems:
         )
         results = evaluate_eligibility(order)
         assert results[0].returnable is False
+        assert results[0].matched_rule == "digital"
+        assert results[0].reason != ""
+
+
+class TestFinalSale:
+    """Final-sale items should not be returnable."""
+
+    def test_final_sale_item_is_not_returnable(self) -> None:
+        order = _make_order(
+            delivery_date=datetime.now() - timedelta(days=5),
+            articles=[_make_article(is_final_sale=True)],
+        )
+        result = evaluate_eligibility(order)[0]
+        assert result.returnable is False
+        assert result.matched_rule == "final_sale"
+        assert result.reason != ""
 
 
 class TestAlreadyReturned:
@@ -91,6 +126,8 @@ class TestAlreadyReturned:
         )
         results = evaluate_eligibility(order)
         assert results[0].returnable is False
+        assert results[0].matched_rule == "already_returned"
+        assert results[0].reason != ""
 
     def test_partially_returned_is_still_returnable(self) -> None:
         """An item with remaining quantity should still be returnable."""
@@ -113,6 +150,8 @@ class TestReturnWindow:
         )
         results = evaluate_eligibility(order)
         assert results[0].returnable is False
+        assert results[0].matched_rule == "return_window"
+        assert results[0].reason != ""
 
     def test_recent_delivery_is_returnable(self) -> None:
         """Delivery 5 days ago — well within a typical return window."""
@@ -135,3 +174,69 @@ class TestRegularItem:
         )
         results = evaluate_eligibility(order)
         assert results[0].returnable is True
+        assert results[0].matched_rule == ""
+        assert results[0].reason == ""
+
+
+class TestConfigurable:
+    """Behavior is driven by config, not hardcoded."""
+
+    def test_disabled_rule_makes_item_returnable(self) -> None:
+        """Dropping the digital rule from config lets a digital item return."""
+        config = _config(("return_window", "closed"))
+        order = _make_order(
+            delivery_date=datetime.now() - timedelta(days=5),
+            articles=[_make_article(is_digital=True)],
+        )
+        result = evaluate_eligibility(order, config=config)[0]
+        assert result.returnable is True
+
+    def test_rule_order_controls_which_reason_wins(self) -> None:
+        """Putting the window rule first changes the matched rule."""
+        config = _config(
+            ("return_window", "closed"),
+            ("digital", "digital"),
+            default_days=30,
+        )
+        order = _make_order(
+            delivery_date=datetime.now() - timedelta(days=100),
+            articles=[_make_article(is_digital=True)],
+        )
+        result = evaluate_eligibility(order, config=config)[0]
+        assert result.matched_rule == "return_window"
+
+    def test_window_length_comes_from_config(self) -> None:
+        """A 7-day window rejects a 10-day-old delivery that 30 days would allow."""
+        config = _config(("return_window", "closed"), default_days=7)
+        order = _make_order(
+            delivery_date=datetime.now() - timedelta(days=10),
+            articles=[_make_article()],
+        )
+        result = evaluate_eligibility(order, config=config)[0]
+        assert result.returnable is False
+
+
+class TestReturnWindowBoundary:
+    """The window check is inclusive of the final day."""
+
+    def test_exactly_on_deadline_is_returnable(self) -> None:
+        now = datetime(2026, 1, 31, 12, 0)
+        order = _make_order(
+            delivery_date=now - timedelta(days=30),
+            articles=[_make_article()],
+        )
+        result = evaluate_eligibility(order, now=now, config=_config(
+            ("return_window", "closed"), default_days=30,
+        ))[0]
+        assert result.returnable is True
+
+    def test_one_second_past_deadline_is_not_returnable(self) -> None:
+        now = datetime(2026, 1, 31, 12, 0)
+        order = _make_order(
+            delivery_date=now - timedelta(days=30, seconds=1),
+            articles=[_make_article()],
+        )
+        result = evaluate_eligibility(order, now=now, config=_config(
+            ("return_window", "closed"), default_days=30,
+        ))[0]
+        assert result.returnable is False
