@@ -1,0 +1,18 @@
+# Return eligibility rules for the portal.
+#
+# Rules are evaluated top-to-bottom; the FIRST rule that blocks an item wins,
+# and its `id` (matched_rule) and `reason` are surfaced to the customer.
+# Remove a rule to disable it; reorder to change precedence.
+
+return_window:
+  default_days: 30
+
+rules:
+  - id: digital
+    reason: "Digital items can't be returned."
+  - id: final_sale
+    reason: "Final-sale items can't be returned."
+  - id: already_returned
+    reason: "This item has already been returned."
+  - id: return_window
+    reason: "The return window for this item has closed."
