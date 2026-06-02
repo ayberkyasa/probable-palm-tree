@@ -1,0 +1,47 @@
+{% extends "returns/base.html" %}
+
+{% block title %}Confirm your return &mdash; Returns Portal{% endblock %}
+
+{% block content %}
+    <div class="order-header">
+        <h1>Confirm your return</h1>
+        <div class="order-meta">
+            <span>Order {{ order.order_number }}</span>
+            <span>{{ order.recipient }}</span>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Items to return</h2>
+
+        {% for line in return_request.lines %}
+            <div class="article-card">
+                <div class="article-info">
+                    <div class="article-name">{{ line.name }}</div>
+                    <div class="article-meta">SKU: {{ line.sku }} &middot; Qty: {{ line.quantity }}</div>
+                </div>
+                <div class="article-price">&euro;{{ line.line_total }}</div>
+            </div>
+        {% endfor %}
+
+        <div class="order-meta mt-2">
+            <span>{{ return_request.total_quantity }} item(s)</span>
+            <span>Total &euro;{{ return_request.total_value }}</span>
+        </div>
+
+        <form method="post" action="{% url 'return_submit' order.order_number %}">
+            {% csrf_token %}
+            {% for line in return_request.lines %}
+                <input type="hidden" name="items" value="{{ line.sku }}">
+                <input type="hidden" name="qty_{{ line.sku }}" value="{{ line.quantity }}">
+            {% endfor %}
+
+            <div class="selection-actions mt-2">
+                <a href="{% url 'articles' order.order_number %}" class="btn btn-secondary">
+                    &larr; Edit selection
+                </a>
+                <button type="submit" class="btn btn-primary continue-btn">Confirm return</button>
+            </div>
+        </form>
+    </div>
+{% endblock %}

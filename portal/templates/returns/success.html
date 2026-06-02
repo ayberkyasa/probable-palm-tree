@@ -1,0 +1,35 @@
+{% extends "returns/base.html" %}
+
+{% block title %}Return submitted &mdash; Returns Portal{% endblock %}
+
+{% block content %}
+    <div class="card text-center">
+        <div class="badge badge-success" style="margin-bottom: 1rem;">&check; Return submitted</div>
+        <h1 style="margin-bottom: 0.5rem;">Thanks! Your return is registered.</h1>
+        <p class="help-text">Confirmation number</p>
+        <p style="font-size: 1.25rem; font-weight: 700;">{{ return_summary.confirmation_id }}</p>
+    </div>
+
+    <div class="card mt-2">
+        <h2>Summary</h2>
+
+        {% for line in return_summary.lines %}
+            <div class="article-card">
+                <div class="article-info">
+                    <div class="article-name">{{ line.name }}</div>
+                    <div class="article-meta">SKU: {{ line.sku }} &middot; Qty: {{ line.quantity }}</div>
+                </div>
+                <div class="article-price">&euro;{{ line.line_total }}</div>
+            </div>
+        {% endfor %}
+
+        <div class="order-meta mt-2">
+            <span>{{ return_summary.total_quantity }} item(s)</span>
+            <span>Total &euro;{{ return_summary.total_value }}</span>
+        </div>
+
+        <div class="selection-actions mt-2">
+            <a href="{% url 'lookup' %}" class="btn btn-secondary">Start another return</a>
+        </div>
+    </div>
+{% endblock %}
